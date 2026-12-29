@@ -3,7 +3,7 @@ import hashlib,subprocess
 root=P(__file__).resolve().parent
 def read(n):return (root/'src'/n).read_text(encoding='utf-8-sig')
 d=root;d.mkdir(exist_ok=True)
-js='\n'.join(read(n+'.js') for n in ('core','public','store','app'))
+js='\n'.join(read(n+'.js') for n in ('core','public','questions','store','app'))
 subprocess.run(['node','--check'],input=js.encode(),check=True)
 s=read('index.html').replace('/*STYLE*/',read('style.css')).replace('/*JS*/',js)
 (d/'index.html').write_text(s,encoding='utf8')

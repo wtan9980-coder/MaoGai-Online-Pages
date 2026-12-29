@@ -4,10 +4,17 @@ const uid=()=>now().toString(36)+Math.random().toString(36).slice(2)
 function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open('maogai-pages-v6',1);r.onupgradeneeded=()=>r.result.createObjectStore('local');r.onsuccess=()=>{db=r.result;ok()};r.onerror=()=>no(r.error)})}
 function read(k){return new Promise((ok,no)=>{let r=db.transaction('local').objectStore('local').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function write(values){return new Promise((ok,no)=>{let t=db.transaction('local','readwrite');t.oncomplete=ok;t.onabort=()=>no(t.error||Error('存储不足'));try{for(let [k,v] of Object.entries(values))t.objectStore('local').put(v,k)}catch(e){t.abort();no(e)}})}
-function save(){state.version=bank?.version;write({state}).catch(()=>{broken=true;notice('保存失败，请立即导出备份并检查存储空间')})}
+const edition=()=>bank===fullBank?'public62':'original'
+const storageKey=()=>bank===fullBank?'publicState62':'state'
+async function switchEdition(){
+ let next=bank===fullBank?'original':'public62'
+ await write({[storageKey()]:state,preferred62:next})
+ location.reload()
+}
+function save(){state.edition=edition();state.version=bank?.version;write({[storageKey()]:state}).catch(()=>{broken=true;notice('保存失败，请立即导出备份并检查存储空间')})}
 async function hash(data){let d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(data)));return Array.from(new Uint8Array(d),n=>n.toString(16).padStart(2,'0')).join('')}
 async function backup(){
- let data=JSON.parse(JSON.stringify(state)),s=JSON.stringify({format:'study1',data,sha:await hash(data)})
+ let data=JSON.parse(JSON.stringify({...state,edition:edition()})),s=JSON.stringify({format:'study1',data,sha:await hash(data)})
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/json'}));a.download='学习记录-'+date(now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  $('#copy').hidden=false;$('#copy').value=s;$('#copy').select()
  state.backed=now();save();notice('若微信未下载，请复制下方备份文本。请妥善保管')
@@ -27,18 +34,27 @@ async function preview(s){
  pending=null
  let p=JSON.parse(s,(k,v)=>{if(['__proto__','constructor','prototype'].includes(k))throw Error('字段非法');return v})
  if(!['study1','bank1'].includes(p.format)||await hash(p.data)!==p.sha)throw Error('完整性验证失败，原数据未变化')
- if(p.format==='bank1')validate(p.data);else checkState(p.data)
+ if(p.format==='bank1')validate(p.data);else {
+ checkState(p.data)
+ let kind=p.data.edition||(p.data.scope===OPEN&&p.data.log.every(r=>r.id.startsWith('OPEN61_'))?'public62':'original')
+ if(kind!==edition())throw Error('备份属于'+(kind==='original'?'原文版，请切换或先导入原文题库':'公开版，请切换版本')+'后再恢复')
+ }
  pending=p;go('preview')
 }
 async function apply(action){
  let p=pending;if(!p)return
  let n=JSON.parse(JSON.stringify(state)),b=bank
  if(p.format==='bank1'){
+ if(bank===fullBank){
+ await write({publicState62:state})
+ n=await read('state')||init()
+ if(!await read('bank'))n=init()
+ }
  b=p.data;let map=new Map(catalog(b).map(x=>[x.id,x]))
  if(bank===bundled)n.scope=MAIN
- for(let x of bank===bundled?[]:bank.questions){
+ for(let x of bank===fullBank?(await read('bank'))?.questions||[]:bank.questions){
  let y=map.get(x.id)
- if(!y||JSON.stringify(x.answers)!==JSON.stringify(y.answers)||x.stem!==y.stem||x.scope!==y.scope){
+ if(!y||JSON.stringify(x.answers)!==JSON.stringify(y.answers)||(!x.adapted&&x.stem!==y.stem)||x.scope!==y.scope){
  n.archive[x.id]=x;n.changed[x.id]=now()
  for(let r of Object.values(n.rounds)){delete r.items[x.id];if(!y||y.scope!==x.scope){let id=r.ids[r.pos];r.ids=r.ids.filter(z=>z!==x.id);r.pos=Math.max(0,r.ids.indexOf(id))}}
  }}
@@ -60,7 +76,9 @@ async function apply(action){
  for(let r of n.log){let x=map.get(r.id);if(x&&r.answers&&JSON.stringify(x.answers)!==JSON.stringify(r.answers))n.changed[x.id]=Math.max(n.changed[x.id]||0,r.t)}
  }
  checkState(n)
- await write({state:n,bank:b===bundled?null:b})
+ n.edition=b===fullBank?'public62':'original'
+ await write(b===fullBank?{publicState62:n}:{state:n,bank:b,preferred62:'original'})
+ if(b!==fullBank)hasOriginal=true
  state=n;bank=b;pending=null;sync();go('首页');notice('已保存到此浏览器')
 }
 function sync(){Q=new Map(catalog(bank).map(x=>[x.id,x]));derive();document.documentElement.dataset.theme=state.theme}

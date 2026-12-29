@@ -1,4 +1,4 @@
-const key='maogai-pages-v6-4a6bd1a23c'
+const key='maogai-pages-v6-29a2b817e6'
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.add('./')).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('maogai-pages-v6-')&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))
 self.onfetch=e=>{

@@ -1,4 +1,4 @@
-const MAIN='教材核对版',modes=['严格原文','格式宽容','背诵自测'],now=()=>Date.now(),date=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,10),day=86400000
+const MAIN='教材核对版',modes=['严格匹配','格式宽容','背诵自测'],now=()=>Date.now(),date=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,10),day=86400000
 function norm(a,m){
  if(m!==1)return a
  if(state.width!==false)a=a.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))
