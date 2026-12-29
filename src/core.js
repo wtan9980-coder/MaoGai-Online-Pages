@@ -47,7 +47,7 @@ function validate(b){
  if(!b||!b.questions?.length||!b.groups||typeof b.version!=='string')throw Error('题库结构不完整')
  let ids=new Set,nums=new Set
  for(let x of b.questions){
- if(!/^[A-Za-z0-9_-]+$/.test(x.id)||['__proto__','constructor','prototype'].includes(x.id)||ids.has(x.id)||![MAIN,'拓展','待核'].includes(x.scope)||!x.answers.length||x.points.length!==x.answers.length||!x.answers.every(a=>typeof a==='string'&&a.length&&a.length<500)||!x.chapter||!x.page||!x.pdf||!x.block||typeof x.context!=='string')throw Error('编号或内容异常')
+ if(!/^[A-Za-z0-9_-]+$/.test(x.id)||['__proto__','constructor','prototype'].includes(x.id)||ids.has(x.id)||!(b===bundled?[OPEN]:[MAIN,'拓展','待核']).includes(x.scope)||(b!==bundled&&x.id.startsWith('OPEN61_'))||!x.answers.length||x.points.length!==x.answers.length||!x.answers.every(a=>typeof a==='string'&&a.length&&a.length<500)||!x.chapter||!x.page||!x.pdf||!x.block||typeof x.context!=='string')throw Error('编号或内容异常')
  if(!Number.isSafeInteger(x.num)||nums.has(x.num)||!Array.isArray(x.answers)||!Array.isArray(x.points)||!x.points.every(p=>typeof p==='string')||typeof x.chapter!=='string'||typeof x.quote!=='string')throw Error('题目字段异常')
  nums.add(x.num);ids.add(x.id);let n=0
  if(x.stem.replace(/【(\d+)】/g,(_,i)=>{if(+i!==++n)throw Error('空序错误');return x.answers[i-1]})!==x.quote||n!==x.answers.length)throw Error('回填不一致')

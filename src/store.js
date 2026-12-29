@@ -15,10 +15,10 @@ async function backup(){
 function checkState(s){
  if(s?.log?.some?.(r=>!r||typeof r.id!=='string'||typeof r.key!=='string'||(r.rating!=null&&![0,1,2,3].includes(r.rating))||r.values&&!r.values.every(x=>typeof x==='string'&&x.length<=500)))throw Error('答题字段格式错误')
  for(let r of Object.values(s?.rounds||{})){
- if(typeof r.title!=='string'||!Array.isArray(r.ids)||!r.ids.every(i=>typeof i==='string')||![MAIN,'拓展','待核'].includes(r.scope))throw Error('练习字段错误')
+ if(typeof r.title!=='string'||!Array.isArray(r.ids)||!r.ids.every(i=>typeof i==='string')||![MAIN,OPEN,'拓展','待核'].includes(r.scope))throw Error('练习字段错误')
  for(let a of Object.values(r.items||{}))if(!Array.isArray(a.values)||!a.values.every(v=>typeof v==='string'))throw Error('草稿损坏')
  }
- if(!s||!Array.isArray(s.log)||![0,1,2].includes(s.mode)||!Number.isInteger(s.limit)||s.limit<1||s.limit>20||![MAIN,'拓展','待核'].includes(s.scope)||!['auto','light','dark'].includes(s.theme))throw Error('备份格式异常')
+ if(!s||!Array.isArray(s.log)||![0,1,2].includes(s.mode)||!Number.isInteger(s.limit)||s.limit<1||s.limit>20||![MAIN,OPEN,'拓展','待核'].includes(s.scope)||!['auto','light','dark'].includes(s.theme))throw Error('备份格式异常')
  for(let k of ['stars','flags','times','archive','rounds','changed','cursors'])if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))throw Error('缺少记录字段')
  for(let e of s.log)if(!e.key||!e.id||!Number.isFinite(e.t)||(!('manual'in e)&&(!Array.isArray(e.points)||!Array.isArray(e.values)||!Array.isArray(e.marks)||!Array.isArray(e.answers))))throw Error('答题记录异常')
  for(let a of Object.values(s.rounds))if(![0,1,2].includes(a.mode)||!Array.isArray(a.ids)||!a.ids.length||!a.items||!Number.isInteger(a.pos)||!a.ids[a.pos])throw Error('练习进度异常')
@@ -34,8 +34,9 @@ async function apply(action){
  let p=pending;if(!p)return
  let n=JSON.parse(JSON.stringify(state)),b=bank
  if(p.format==='bank1'){
- b=p.data;let map=new Map(b.questions.map(x=>[x.id,x]))
- for(let x of bank?.questions||[]){
+ b=p.data;let map=new Map(catalog(b).map(x=>[x.id,x]))
+ if(bank===bundled)n.scope=MAIN
+ for(let x of bank===bundled?[]:bank.questions){
  let y=map.get(x.id)
  if(!y||JSON.stringify(x.answers)!==JSON.stringify(y.answers)||x.stem!==y.stem||x.scope!==y.scope){
  n.archive[x.id]=x;n.changed[x.id]=now()
@@ -43,7 +44,8 @@ async function apply(action){
  }}
  for(let k in n.rounds)if(!n.rounds[k].ids.length)delete n.rounds[k]
  n.version=b.version
- }else if(action==='restore')n=p.data
+ }else if(bank===bundled&&p.data.scope!==OPEN)throw Error('请先在设置中导入备份对应的私人题库')
+ else if(action==='restore')n=p.data
  else{
  let other=p.data
  n.log=[...new Map([...n.log,...other.log].map(r=>[r.key,r])).values()].sort((a,b)=>a.t-b.t)
@@ -52,14 +54,14 @@ async function apply(action){
  }
  n.log=[...new Map(n.log.map(e=>[e.key,e])).values()]
  if(b){
- let map=new Map(b.questions.map(x=>[x.id,x]))
+ let map=new Map(catalog(b).map(x=>[x.id,x]))
  n.version=b.version
  for(let k in n.rounds){let r=n.rounds[k],id=r.ids[r.pos];r.ids=r.ids.filter(i=>map.get(i)?.scope===r.scope);r.pos=Math.max(0,r.ids.indexOf(id));if(!r.ids.length)delete n.rounds[k]}
  for(let r of n.log){let x=map.get(r.id);if(x&&r.answers&&JSON.stringify(x.answers)!==JSON.stringify(r.answers))n.changed[x.id]=Math.max(n.changed[x.id]||0,r.t)}
  }
  checkState(n)
- await write({state:n,bank:b})
+ await write({state:n,bank:b===bundled?null:b})
  state=n;bank=b;pending=null;sync();go('首页');notice('已保存到此浏览器')
 }
-function sync(){Q=new Map((bank?.questions||[]).map(x=>[x.id,x]));derive();document.documentElement.dataset.theme=state.theme}
+function sync(){Q=new Map(catalog(bank).map(x=>[x.id,x]));derive();document.documentElement.dataset.theme=state.theme}
 

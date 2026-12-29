@@ -105,7 +105,7 @@ function validate(b){
  if(!b||!b.questions?.length||!b.groups||typeof b.version!=='string')throw Error('题库结构不完整')
  let ids=new Set,nums=new Set
  for(let x of b.questions){
- if(!/^[A-Za-z0-9_-]+$/.test(x.id)||['__proto__','constructor','prototype'].includes(x.id)||ids.has(x.id)||![MAIN,'拓展','待核'].includes(x.scope)||!x.answers.length||x.points.length!==x.answers.length||!x.answers.every(a=>typeof a==='string'&&a.length&&a.length<500)||!x.chapter||!x.page||!x.pdf||!x.block||typeof x.context!=='string')throw Error('编号或内容异常')
+ if(!/^[A-Za-z0-9_-]+$/.test(x.id)||['__proto__','constructor','prototype'].includes(x.id)||ids.has(x.id)||!(b===bundled?[OPEN]:[MAIN,'拓展','待核']).includes(x.scope)||(b!==bundled&&x.id.startsWith('OPEN61_'))||!x.answers.length||x.points.length!==x.answers.length||!x.answers.every(a=>typeof a==='string'&&a.length&&a.length<500)||!x.chapter||!x.page||!x.pdf||!x.block||typeof x.context!=='string')throw Error('编号或内容异常')
  if(!Number.isSafeInteger(x.num)||nums.has(x.num)||!Array.isArray(x.answers)||!Array.isArray(x.points)||!x.points.every(p=>typeof p==='string')||typeof x.chapter!=='string'||typeof x.quote!=='string')throw Error('题目字段异常')
  nums.add(x.num);ids.add(x.id);let n=0
  if(x.stem.replace(/【(\d+)】/g,(_,i)=>{if(+i!==++n)throw Error('空序错误');return x.answers[i-1]})!==x.quote||n!==x.answers.length)throw Error('回填不一致')
@@ -114,6 +114,53 @@ function validate(b){
  for(let group of Object.values(b.groups))for(let list of group)if(!Array.isArray(list)||list.some(id=>!ids.has(id)))throw Error('训练组引用失效')
 }
 
+
+const OPEN='原创练习'
+function builtIn(){
+ const sections={
+ '思想形成与发展':[
+ '中共一大在[1921]年开幕。','把毛泽东思想写入党章作为指导思想的是中共[七]大。','中共七大在[延安]召开。','古田会议召开于[1929]年。','遵义会议召开于[1935]年。','《实践论》和《矛盾论》的作者是[毛泽东]。','毛泽东思想活的灵魂中，与群众路线、独立自主并列的是[实事求是]。','写出毛泽东思想活的灵魂中强调相信和依靠群众的四字概念：[群众路线]。'
+ ],
+ '新民主主义革命':[
+ '中国新民主主义革命的开端通常以[五四运动]为标志。','五四运动爆发于[1919]年。','南昌起义发生在1927年[8]月[1]日。','秋收起义后，毛泽东率部到达的湘赣边界山区是[井冈山]。','新民主主义革命由[无产阶级]领导。','新民主主义革命的主力军是[农民]。','革命三大法宝中，除统一战线、武装斗争外，还有[党的建设]。','革命道路中的城乡先后关系可概括为[农村]包围[城市]。'
+ ],
+ '社会主义改造':[
+ '中华人民共和国成立于[1949]年。','我国第一个五年计划始于[1953]年。','我国第一个五年计划的结束年份为[1957]年。','过渡时期总路线中的“一化”指社会主义[工业化]。','三大改造涉及农业、手工业和[资本主义工商业]。','对资本主义工商业实行社会主义改造时采用的和平方式称为和平[赎买]。','三大改造基本完成于[1956]年底。','农业合作化中，从初级社再向前发展，进入[高级]农业生产合作社阶段。'
+ ],
+ '社会主义建设探索':[
+ '中共八大召开于[1956]年。','毛泽东在1956年讨论十个方面关系的报告题为《[论十大关系]》。','《关于正确处理人民内部矛盾的问题》发表于[1957]年。','区分两类社会矛盾时，与敌我矛盾相对的是[人民内部矛盾]。','处理人民内部矛盾的三步公式是团结、[批评]、团结。','“双百”方针的艺术方面是百花[齐放]，学术方面是百家[争鸣]。','四个现代化中，除农业、工业、国防外，还包括[科学技术]现代化。','中国第一颗原子弹爆炸成功是在[1964]年。'
+ ],
+ '改革开放与理论发展':[
+ '开启改革开放新时期的十一届三中全会召开于[1978]年。','1982年召开的党的全国代表大会是中共[十二]大。','邓小平南方谈话发生在[1992]年。','确立社会主义市场经济体制改革目标的是中共[十四]大。','把邓小平理论确立为党的指导思想的是中共[十五]大。','中共十五大召开于[1997]年。','“一个中心、两个基本点”中的中心是[经济建设]。','两个基本点中，与坚持改革开放并列的是坚持[四项基本原则]。'
+ ],
+ '理论体系与发展理念':[
+ '中共十六大召开于[2002]年。','在中共十六大写入党章的指导思想是“[三个代表]”重要思想。','中共十七大召开于[2007]年。','中共十八大召开于[2012]年。','科学发展观的第一要义是[发展]。','科学发展观的核心立场是[以人为本]。','科学发展观的根本方法是[统筹兼顾]。','科学发展观的基本要求是全面、协调、[可持续]。'
+ ]}
+ const questions=[],groups={}
+ for(const [chapter,rows] of Object.entries(sections)){
+  let ids=[]
+  for(const row of rows){
+   let num=questions.length+1,id='OPEN61_'+num,answers=[],quote='',spans=[],last=0
+   let stem=row.replace(/\[([^\]]+)\]/g,(m,w,i)=>{
+    quote+=row.slice(last,i);last=i+m.length;spans.push([quote.length,quote.length+w.length]);quote+=w
+    return '【'+answers.push(w)+'】'
+   })
+   quote+=row.slice(last)
+   ids.push(id)
+   questions.push({id,num,chapter,scope:OPEN,context:chapter+' · 原创自测'+(/年|月|日/.test(row)&&answers.some(a=>/^\d+$/.test(a))?' · 数字用半角':'')+(row.includes('中共[')?' · 届次用汉字':''),quote,stem,answers,spans,points:answers.map((_,j)=>id+'_'+j),block:id,page:'无',pdf:'无'})
+  }
+  groups['01/'+chapter]=[ids]
+ }
+ const all=questions.map(x=>x.id),parts=Object.values(groups).flat()
+ groups['02/分组练习']=parts
+ groups['03/时间与届次']=[questions.filter(x=>/年|大召开/.test(x.quote)).map(x=>x.id)]
+ groups['04/概念冲刺']=[questions.filter(x=>!x.quote.includes('年')).map(x=>x.id)]
+ groups['08/整句背诵']=parts
+ groups['09/知识点']=[all]
+ return {version:'V6.1 · 原创自测 01',questions,groups}
+}
+const bundled=builtIn()
+function catalog(b){return b===bundled?b.questions:[...bundled.questions,...b.questions]}
 
 let db,bank,state,Q,qs,ps,pending,broken=false
 const init=()=>({mode:0,limit:3,scope:MAIN,log:[],stars:{},flags:{},changed:{},rounds:{},times:{},theme:'auto',cursors:{},archive:{}})
@@ -132,10 +179,10 @@ async function backup(){
 function checkState(s){
  if(s?.log?.some?.(r=>!r||typeof r.id!=='string'||typeof r.key!=='string'||(r.rating!=null&&![0,1,2,3].includes(r.rating))||r.values&&!r.values.every(x=>typeof x==='string'&&x.length<=500)))throw Error('答题字段格式错误')
  for(let r of Object.values(s?.rounds||{})){
- if(typeof r.title!=='string'||!Array.isArray(r.ids)||!r.ids.every(i=>typeof i==='string')||![MAIN,'拓展','待核'].includes(r.scope))throw Error('练习字段错误')
+ if(typeof r.title!=='string'||!Array.isArray(r.ids)||!r.ids.every(i=>typeof i==='string')||![MAIN,OPEN,'拓展','待核'].includes(r.scope))throw Error('练习字段错误')
  for(let a of Object.values(r.items||{}))if(!Array.isArray(a.values)||!a.values.every(v=>typeof v==='string'))throw Error('草稿损坏')
  }
- if(!s||!Array.isArray(s.log)||![0,1,2].includes(s.mode)||!Number.isInteger(s.limit)||s.limit<1||s.limit>20||![MAIN,'拓展','待核'].includes(s.scope)||!['auto','light','dark'].includes(s.theme))throw Error('备份格式异常')
+ if(!s||!Array.isArray(s.log)||![0,1,2].includes(s.mode)||!Number.isInteger(s.limit)||s.limit<1||s.limit>20||![MAIN,OPEN,'拓展','待核'].includes(s.scope)||!['auto','light','dark'].includes(s.theme))throw Error('备份格式异常')
  for(let k of ['stars','flags','times','archive','rounds','changed','cursors'])if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))throw Error('缺少记录字段')
  for(let e of s.log)if(!e.key||!e.id||!Number.isFinite(e.t)||(!('manual'in e)&&(!Array.isArray(e.points)||!Array.isArray(e.values)||!Array.isArray(e.marks)||!Array.isArray(e.answers))))throw Error('答题记录异常')
  for(let a of Object.values(s.rounds))if(![0,1,2].includes(a.mode)||!Array.isArray(a.ids)||!a.ids.length||!a.items||!Number.isInteger(a.pos)||!a.ids[a.pos])throw Error('练习进度异常')
@@ -151,8 +198,9 @@ async function apply(action){
  let p=pending;if(!p)return
  let n=JSON.parse(JSON.stringify(state)),b=bank
  if(p.format==='bank1'){
- b=p.data;let map=new Map(b.questions.map(x=>[x.id,x]))
- for(let x of bank?.questions||[]){
+ b=p.data;let map=new Map(catalog(b).map(x=>[x.id,x]))
+ if(bank===bundled)n.scope=MAIN
+ for(let x of bank===bundled?[]:bank.questions){
  let y=map.get(x.id)
  if(!y||JSON.stringify(x.answers)!==JSON.stringify(y.answers)||x.stem!==y.stem||x.scope!==y.scope){
  n.archive[x.id]=x;n.changed[x.id]=now()
@@ -160,7 +208,8 @@ async function apply(action){
  }}
  for(let k in n.rounds)if(!n.rounds[k].ids.length)delete n.rounds[k]
  n.version=b.version
- }else if(action==='restore')n=p.data
+ }else if(bank===bundled&&p.data.scope!==OPEN)throw Error('请先在设置中导入备份对应的私人题库')
+ else if(action==='restore')n=p.data
  else{
  let other=p.data
  n.log=[...new Map([...n.log,...other.log].map(r=>[r.key,r])).values()].sort((a,b)=>a.t-b.t)
@@ -169,16 +218,16 @@ async function apply(action){
  }
  n.log=[...new Map(n.log.map(e=>[e.key,e])).values()]
  if(b){
- let map=new Map(b.questions.map(x=>[x.id,x]))
+ let map=new Map(catalog(b).map(x=>[x.id,x]))
  n.version=b.version
  for(let k in n.rounds){let r=n.rounds[k],id=r.ids[r.pos];r.ids=r.ids.filter(i=>map.get(i)?.scope===r.scope);r.pos=Math.max(0,r.ids.indexOf(id));if(!r.ids.length)delete n.rounds[k]}
  for(let r of n.log){let x=map.get(r.id);if(x&&r.answers&&JSON.stringify(x.answers)!==JSON.stringify(r.answers))n.changed[x.id]=Math.max(n.changed[x.id]||0,r.t)}
  }
  checkState(n)
- await write({state:n,bank:b})
+ await write({state:n,bank:b===bundled?null:b})
  state=n;bank=b;pending=null;sync();go('首页');notice('已保存到此浏览器')
 }
-function sync(){Q=new Map((bank?.questions||[]).map(x=>[x.id,x]));derive();document.documentElement.dataset.theme=state.theme}
+function sync(){Q=new Map(catalog(bank).map(x=>[x.id,x]));derive();document.documentElement.dataset.theme=state.theme}
 
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -191,8 +240,8 @@ const pool=()=>Array.from(Q.values()).filter(x=>x.scope===state.scope),chapter=x
 function notice(s){let el=$('aside');clearTimeout(noticeTimer);el.textContent=s;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,4000)}
 function go(p){if(page==='首页'&&p!=='首页'&&bank)history.pushState({},'',location.href);composing=false;page=p;render();scrollTo(0,0)}
 function back(){return btn('返回',goto('练习'),'plain')}
-function imp(){return card('<h3>导入题库或学习备份</h3><p>首次使用请选择私人题库 JSON。文件只在本机读取。</p><input type=file id=file accept=".json,.txt,application/json,text/plain,*/*">'+small('微信若无法选文件，可用系统浏览器打开同一链接，或粘贴 JSON 文本。请固定使用同一浏览器。'))+'<details><summary>粘贴文件内容</summary><textarea id=paste></textarea>'+wide('检查文件',()=>preview($('#paste').value))+'</details>'}
-function welcome(){return '<header><h1>毛概训练台</h1>'+small('本机学习')+'</header><section class="hero">'+art+'<small>私人学习空间　/　V6.0</small><h2>从第一空开始</h2><p>按章练习，逐空核对。<br>随时停下，接着上次学。</p>'+btn('选择私人题库',()=>$('#file').click())+'</section>'+imp()+card('<h3>今日学习</h3>'+grid([[0,'练习题次'],['—','正确率'],[0,'累计练习']])+small('本机尚无题库。浏览器清理可能移除数据，请定期导出学习记录。'))}
+function imp(){return card('<h3>导入题库或学习备份</h3><p>可选导入私人题库或恢复备份。文件只在本机读取。</p><input type=file id=file accept=".json,.txt,application/json,text/plain,*/*">'+small('微信若无法选文件，可用系统浏览器打开同一链接，或粘贴 JSON 文本。请固定使用同一浏览器。'))+'<details><summary>粘贴文件内容</summary><textarea id=paste></textarea>'+wide('检查文件',()=>preview($('#paste').value))+'</details>'}
+function welcome(){return '<header><h1>毛概训练台</h1>'+small('本机学习')+'</header><section class="hero">'+art+'<small>私人学习空间　/　V6.1</small><h2>从第一空开始</h2><p>按章练习，逐空核对。<br>随时停下，接着上次学。</p>'+btn('选择私人题库',()=>$('#file').click())+'</section>'+imp()+card('<h3>今日学习</h3>'+grid([[0,'练习题次'],['—','正确率'],[0,'累计练习']])+small('本机尚无题库。浏览器清理可能移除数据，请定期导出学习记录。'))}
 function previewPage(){let d=pending.data,b=pending.format==='bank1'
  return '<h1>确认导入</h1>'+card(esc(d.version||'学习记录')+grid(b?[[d.questions.length,'总题数'],[d.questions.filter(x=>x.scope===MAIN).length,'核对版'],[d.questions.filter(x=>Q.has(x.id)&&Q.get(x.id).quote!==x.quote).length,'原文变化']]:[[d.log.length,'历史事件'],[Object.keys(d.rounds).length,'练习轮次'],[d.log.filter(x=>!Q.has(x.id)).length,'当前库外']])+small(b?'按稳定编号更新。改答题重新复习，移除题保留历史。':'合并按事件编号去重，冲突时本机设置和进度优先。恢复会替换现有学习记录。'))+wide(b?'保存题库':'合并记录',()=>apply('merge'))+(b?'':btn('恢复此备份',()=>confirm('替换当前学习记录？')&&apply('restore'),'wide'))+btn('取消',()=>{pending=null;go('我的')},'wide')}
 function metrics(a){
@@ -205,11 +254,11 @@ function chapterList(a){return chapters(a).map(k=>{let l=a.filter(x=>chapter(x)=
 function home(a){
  let {log,points,today,master,completed}=metrics(a),r=state.rounds[state.active],can=r&&r.scope===state.scope
  let quick=[['章节练习',9,goto('章节')],['随机刷题',5,goto('随机')],['知识去重',6,dedup],['今日复习',7,review],['错题重练',2,goto('错题')],['考前冲刺',8,sprint],['完整背诵',1,goto('背诵')],['模拟测试',10,goto('模拟')]]
- return row(btn('我的',goto('我的'),'plain'),btn('专项训练',goto('专项'),'plain'))+'<section class="hero">'+art+'<small>今日独立练习</small><b>'+today.length+'</b> 题次<p>今日正确率　'+rate(today)+'<br>'+esc(can?r.title+' · '+(r.pos+1)+' / '+r.ids.length:'准备开始新一轮')+'</p>'+btn(can?'继续学习':'开始练习',can?()=>resume(state.active):goto('练习'))+btn('模拟考试',goto('模拟'))+'</section>'+small(esc(bank.version)+'　·　'+esc(state.scope)+'　·　仅本机')+card(row('<b>已练习 / 当前题库</b>',completed+' / '+a.length)+bar(completed,a.length)+grid([[log.length,'累计题次'],[master,'已掌握位置'],[points.length-master,'未掌握位置'],[points.filter(due).length,'到期位置'],[a.filter(x=>stat(x).wrong&&!stat(x).master).length,'活跃错题'],[pct(completed,a.length),'完成率']]))+'<div class="tiles">'+quick.map(([s,i,f])=>btn(icon(i)+s,f)).join('')+'</div><h2>章节进度</h2>'+card(chapterList(a))+small('正确率仅计独立输入，含严格与宽容。建议每周在「我的」导出备份。')
+ return row(btn('设置',goto('我的'),'plain'),btn('专项训练',goto('专项'),'plain'))+ '<section class="hero">'+art+'<small>今日独立练习</small><b>'+today.length+'</b> 题次<p>今日正确率　'+rate(today)+'<br>'+esc(can?r.title+' · '+(r.pos+1)+' / '+r.ids.length:'准备开始新一轮')+'</p>'+btn(can?'继续学习':'开始练习',can?()=>resume(state.active):()=>launch('顺序训练',a))+btn('模拟考试',goto('模拟'))+'</section>'+small(esc(state.scope===OPEN?bundled.version:bank.version)+'　·　'+esc(state.scope)+'　·　仅本机')+card(row('<b>已练习 / 当前题库</b>',completed+' / '+a.length)+bar(completed,a.length)+grid([[log.length,'累计题次'],[master,'已掌握位置'],[points.length-master,'未掌握位置'],[points.filter(due).length,'到期位置'],[a.filter(x=>stat(x).wrong&&!stat(x).master).length,'活跃错题'],[pct(completed,a.length),'完成率']]))+'<div class="tiles">'+quick.map(([s,i,f])=>btn(icon(i)+s,f)).join('')+'</div><h2>章节进度</h2>'+card(chapterList(a))+small('正确率仅计独立输入，含严格与宽容。建议每周在「设置」导出备份。')
 }
-function groups(prefix){return Object.entries(bank.groups).filter(([k])=>k.startsWith(prefix))}
+function groups(prefix){return Object.entries((state.scope===OPEN?bundled:bank).groups).filter(([k])=>k.startsWith(prefix))}
 const items=ids=>ids.map(i=>Q.get(i)).filter(x=>x&&x.scope===state.scope)
-function dedup(){if(state.scope!==MAIN)return notice('请先切回教材核对版');launch('知识去重',items(groups('09')[0][1].flat()))}
+function dedup(){if(state.scope!==MAIN&&state.scope!==OPEN)return notice('请先切回教材核对版');launch('知识去重',items(groups('09')[0][1].flat()))}
 function review(){launch('今日复习',apart(pool().filter(x=>due(stat(x))||x.points.some(p=>due(ps.get(p)||blank()))).sort((a,b)=>rank(b)-rank(a))))}
 function sprint(){let high=new Set(groups('04').filter(([k])=>k.includes('老师')).flatMap(([,v])=>v.flat())),score=x=>rank(x)+(high.has(x.id)?25:0);launch('考前冲刺',apart(pool().sort((a,b)=>score(b)-score(a))))}
 function practice(a){
@@ -223,8 +272,8 @@ function menu(a){
  return s+groupmenu(({专项:'03',冲刺:'04',背诵:'08'})[page])
 }
 function groupmenu(prefix){
- if(state.scope!==MAIN)return card('固定分组仅供教材核对版使用。'+btn('切换题库',goto('我的')))
- return groups(prefix).map(([k,g])=>{let t=k.split('/').pop();return '<details><summary>'+esc(t)+' · '+g.flat().length+' 题</summary>'+wide('练习全部',()=>launch(t,items(g.flat()),prefix==='08'?2:state.mode))+g.map((l,i)=>line('第 '+(i+1)+' 组 · '+l.length+' 题',()=>launch(t+' '+(i+1)+'组',items(l),prefix==='08'?2:state.mode))).join('')+'</details>'}).join('')+(prefix==='08'?card('第二题概念存在评分争议。'+btn('单独查看待核对照',()=>{state.scope='待核';launch('第二题 · 仅对照',pool().filter(x=>x.block==='V3T264').slice(0,1),2)})):'')
+ if(state.scope!==MAIN&&state.scope!==OPEN)return card('固定分组仅供教材核对版使用。'+btn('切换题库',goto('我的')))
+ return groups(prefix).map(([k,g])=>{let t=k.split('/').pop();return '<details><summary>'+esc(t)+' · '+g.flat().length+' 题</summary>'+wide('练习全部',()=>launch(t,items(g.flat()),prefix==='08'?2:state.mode))+g.map((l,i)=>line('第 '+(i+1)+' 组 · '+l.length+' 题',()=>launch(t+' '+(i+1)+'组',items(l),prefix==='08'?2:state.mode))).join('')+'</details>'}).join('')+(prefix==='08'&&state.scope===MAIN?card('第二题概念存在评分争议。'+btn('单独查看待核对照',()=>{state.scope='待核';launch('第二题 · 仅对照',pool().filter(x=>x.block==='V3T264').slice(0,1),2)})):'')
 }
 
 function startRandom(a){
@@ -270,7 +319,7 @@ function expire(){if(page==='答题'&&round?.end&&!round.finished){
 }}
 function answer(x,a){
  let r=a.done,v=r?.values||a.values
- return '<div id=result>'+card((r?(r.rating!=null?'<b>已记录自评 · 不计输入成绩</b>':'<b class="'+(r.good?'ok':'bad')+'">'+(r.good?'完全正确':!v.some(w=>w.trim())?'未作答':'需要复习')+' · '+r.marks.filter(Boolean).length+' / '+x.answers.length+' 空正确</b>'+(!r.valid?small('不计入独立作答正确率'):'')+x.answers.map((w,i)=>'<hr><b>第 '+(i+1)+' 空</b><p>填写　'+esc(v[i]||'未作答')+'</p><p>标准　'+esc(w)+'</p><span class="'+(r.marks[i]?'ok':'bad')+'">'+(r.marks[i]?'正确':esc(diff(v[i],w,r.mode)))+'</span>').join('')):'<b>标准答案</b><p>'+x.answers.map((w,i)=>(i+1)+' · '+esc(w)).join('<br>')+'</p>')+'<hr><b>教材原文</b><p>'+esc(x.quote)+'</p>'+small('印刷页 '+esc(x.page)+' · PDF '+esc(x.pdf)+'<br>'+x.points.map(esc).join(' / ')))+'</div>'
+ return '<div id=result>'+card((r?(r.rating!=null?'<b>已记录自评 · 不计输入成绩</b>':'<b class="'+(r.good?'ok':'bad')+'">'+(r.good?'完全正确':!v.some(w=>w.trim())?'未作答':'需要复习')+' · '+r.marks.filter(Boolean).length+' / '+x.answers.length+' 空正确</b>'+(!r.valid?small('不计入独立作答正确率'):'')+x.answers.map((w,i)=>'<hr><b>第 '+(i+1)+' 空</b><p>填写　'+esc(v[i]||'未作答')+'</p><p>标准　'+esc(w)+'</p><span class="'+(r.marks[i]?'ok':'bad')+'">'+(r.marks[i]?'正确':esc(diff(v[i],w,r.mode)))+'</span>').join('')):'<b>标准答案</b><p>'+x.answers.map((w,i)=>(i+1)+' · '+esc(w)).join('<br>')+'</p>')+'<hr><b>'+(x.scope===OPEN?'原创完整句':'教材原文')+'</b><p>'+esc(x.quote)+'</p>'+small(x.scope===OPEN?esc(x.chapter)+' · 原创练习':'印刷页 '+esc(x.page)+' · PDF '+esc(x.pdf)+'<br>'+x.points.map(esc).join(' / ')))+'</div>'
 }
 function quiz(){
  let x=current();if(!x)return '当前题目已迁移'+back()
@@ -320,7 +369,7 @@ function stats(a){
  return head('统计')+card('<b>考试记录</b>'+Object.entries(state.rounds).filter(([,r])=>r.end).reverse().map(([k,r])=>line(esc(r.scope)+' · '+new Date(r.end-r.minutes*60000).toLocaleString()+(r.finished?' 成绩':' 继续'),()=>{resume(k);if(round.finished)go('成绩')})).join(''))+card(grid([[today.length,'今日题次'],[log.length,'独立输入'],[streak+' 天','连续练习'],[rate(today),'今日正确率'],[rate(log.filter(r=>r.t>=now()-7*day)),'近七天'],[Math.floor(Object.values(state.times).reduce((a,b)=>a+b,0)/60000)+' 分','总有效时长']])+'<hr>'+rateLine('累计',log)+rateLine('首次独立',first)+rateLine('重复独立',repeat)+rateLine('严格原文',log.filter(r=>r.mode===0))+rateLine('格式宽容',log.filter(r=>r.mode===1))+row('逐空正确',pct(slots.filter(Boolean).length,slots.length)+' · '+slots.length+' 空')+small('正确率分母为本范围独立提交次数，部分空白计错。看答案、全空和自评不计入。有效时长为全库前台练习估算。'))+card('<b>近 30 天练习题次</b><div class=hist>'+counts.map(n=>'<i title="'+n+'" style="height:'+(n*90/Math.max(1,...counts)+1)+'px"></i>').join('')+'</div>'+row(small('30 天'),small('今天 '+counts[29])))+card(grid([[pct(completed,a.length),'完成率'],[pct(points.filter(x=>x.count).length,points.length),'知识覆盖'],[pct(wrong.filter(x=>stat(x).master).length,wrong.length),'错题归档'],[master,'已掌握'],[points.length-master,'未掌握'],[points.filter(due).length,'到期位置']])+small('知识位置按相同编号跨题汇总。错题归档率以曾错题目为分母。')+row('自评次数',state.log.filter(r=>r.rating!=null&&r.scope===state.scope).length)+'<p>自评结果</p>'+['完全不会','记忆模糊','基本掌握','完全掌握'].map((t,i)=>row(t,state.log.filter(r=>r.scope===state.scope&&r.rating===i).length+' 次')).join('')+'<h3>高频错误位置</h3>'+[...map].filter(([p])=>ps.get(p)?.wrong).sort(([a],[b])=>ps.get(b).wrong-ps.get(a).wrong).slice(0,10).map(([p,w])=>row(esc(w)+small(esc(p)),ps.get(p).wrong+' 次')).join(''))+'<h2>各章掌握</h2>'+card(chapters(a).map(k=>{let m=metrics(a.filter(x=>chapter(x)===k));return row(esc(k),small('正确 '+rate(m.log)+' · 掌握 '+m.master+'/'+m.points.length))+bar(m.master,m.points.length)}).join(''))
 }
 function mine(){
- return head('我的')+card('<b>格式宽容 · 忽略</b>'+['trim','punct','width'].map((k,i)=>'<label><input type=checkbox id='+k+' '+(state[k]!==false?'checked':'')+'>'+['首尾空格','部分标点','全半角差异'][i]+'</label>').join(''))+card('<b>题库范围</b>'+choice('scope',[MAIN,'拓展','待核'],state.scope)+small(esc(bank.version)+' · 教材核对版仍在审计。拓展超出划线，待核仅供对照。')+'<p>判题方式</p>'+choice('mode',modes,modes[state.mode])+small('新练习生效。严格模式逐字逐标点比对。宽容模式忽略空白、部分标点及全半角格式。')+'<p>掌握所需连对次数</p>'+choice('limit',Array.from({length:20},(_,i)=>String(i+1)),String(state.limit))+small('同一位置两次计入连对至少隔 10 分钟。错误后 10 分钟复习，答对后间隔 1、3、7、14、30 天。手动归档仅影响该题。')+'<p>外观</p>'+choice('theme',['跟随系统','浅色','深色'],['跟随系统','浅色','深色'][['auto','light','dark'].indexOf(state.theme)]))+card('<b>学习记录</b>'+wide('导出备份 JSON',backup)+'<textarea id=copy readonly hidden></textarea>'+small('备份含答题内容，请私人保存。微信清理存储会丢失记录。跨浏览器请先导入题库，再导入学习备份。没有云同步。'))+imp()+small('毛概训练台 · V6.0　仅存于当前浏览器')
+ return head('设置')+card('<b>格式宽容 · 忽略</b>'+['trim','punct','width'].map((k,i)=>'<label><input type=checkbox id='+k+' '+(state[k]!==false?'checked':'')+'>'+['首尾空格','部分标点','全半角差异'][i]+'</label>').join(''))+card('<b>题库范围</b>'+choice('scope',bank===bundled?[OPEN]:[MAIN,'拓展','待核',OPEN],state.scope)+small(esc(state.scope===OPEN?bundled.version:bank.version)+(state.scope===OPEN?' · 独立编写，供概念与史实练习。':' · 教材核对版仍在审计。拓展超出划线，待核仅供对照。'))+'<p>判题方式</p>'+choice('mode',modes,modes[state.mode])+small('新练习生效。严格模式逐字逐标点比对。宽容模式忽略空白、部分标点及全半角格式。')+'<p>掌握所需连对次数</p>'+choice('limit',Array.from({length:20},(_,i)=>String(i+1)),String(state.limit))+small('同一位置两次计入连对至少隔 10 分钟。错误后 10 分钟复习，答对后间隔 1、3、7、14、30 天。手动归档仅影响该题。')+'<p>外观</p>'+choice('theme',['跟随系统','浅色','深色'],['跟随系统','浅色','深色'][['auto','light','dark'].indexOf(state.theme)]))+card('<b>学习记录</b>'+wide('导出备份 JSON',backup)+'<textarea id=copy readonly hidden></textarea>'+small('备份含答题内容，请私人保存。微信清理存储会丢失记录。跨浏览器请先导入题库，再导入学习备份。没有云同步。'))+imp()+small('毛概训练台 · V6.1　仅存于当前浏览器')
 }
 function render(){theme();
  actions=[];let nav=$('nav'),pages=['练习','模拟','错题','统计']
@@ -331,7 +380,7 @@ function render(){theme();
  $('#app').innerHTML=f(a) 
  if(bank&&!nav.hidden)$('#app').insertAdjacentHTML('beforeend','<footer>学习记录仅保存在当前浏览器。'+btn('备份与恢复',goto('我的'),'plain')+'</footer>')
  if(page==='答题'&&round.end&&!round.finished)expire()
- if(page==='首页'&&bank&&state.log.length&&!state.backed||page==='首页'&&bank&&state.backed&&now()-state.backed>7*day)$('#app').insertAdjacentHTML('beforeend','<p>建议本周在「我的」导出学习记录。</p>');if(broken)notice('本机保存异常，请导出')
+ if(page==='首页'&&bank&&state.log.length&&!state.backed||page==='首页'&&bank&&state.backed&&now()-state.backed>7*day)$('#app').insertAdjacentHTML('beforeend','<p>建议本周在「设置」导出学习记录。</p>');if(broken)notice('本机保存异常，请导出')
 }
 async function run(f){try{await f()}catch(e){notice('操作失败：'+e.message)}}
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-k]');if(!b||b.disabled||awaiting)return
@@ -393,7 +442,9 @@ document.addEventListener('visibilitychange',()=>{tick=now();lastAction=0;if(sta
 window.addEventListener('pagehide',()=>{if(state)save()})
 function theme(){let dark=state.theme==='dark'||state.theme==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light'}
 async function boot(){
- try{await openDB();bank=await read('bank');state=await read('state')||init();sync();theme();render()
+ try{await openDB();bank=await read('bank');validate(bundled);state=await read('state')||init()
+ if(!bank){bank=bundled;state.scope=OPEN}
+ sync();theme();render()
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
  }catch(e){$('#app').innerHTML='<h1>未能打开学习记录</h1><p>请检查浏览器存储权限，或在系统浏览器重试。原记录未被清空。</p><button onclick="location.reload()">重新加载</button>'+small(esc(e.message))}
 }

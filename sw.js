@@ -1,4 +1,4 @@
-const key='maogai-pages-v6-ffd4711887'
+const key='maogai-pages-v6-4a6bd1a23c'
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.add('./')).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('maogai-pages-v6-')&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))
 self.onfetch=e=>{
@@ -7,7 +7,7 @@ self.onfetch=e=>{
  let c=await caches.open(key)
  for(let i=0;i<3;i++){
  try{let ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),4500)
- let r=await fetch(e.request,{signal:ctrl.signal});clearTimeout(t)
+ let r=await fetch(e.request,{cache:'no-cache',signal:ctrl.signal});clearTimeout(t)
  if(r.ok){if(!r.redirected)await c.put('./',r.clone());return r}
  if(r.status<500)return r
  }catch{}

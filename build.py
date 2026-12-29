@@ -2,8 +2,8 @@ from pathlib import Path as P
 import hashlib,subprocess
 root=P(__file__).resolve().parent
 def read(n):return (root/'src'/n).read_text(encoding='utf-8-sig')
-d=root/'dist';d.mkdir(exist_ok=True)
-js='\n'.join(read(n+'.js') for n in ('core','store','app'))
+d=root;d.mkdir(exist_ok=True)
+js='\n'.join(read(n+'.js') for n in ('core','public','store','app'))
 subprocess.run(['node','--check'],input=js.encode(),check=True)
 s=read('index.html').replace('/*STYLE*/',read('style.css')).replace('/*JS*/',js)
 (d/'index.html').write_text(s,encoding='utf8')
@@ -16,7 +16,7 @@ self.onfetch=e=>{
  let c=await caches.open(key)
  for(let i=0;i<3;i++){
  try{let ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),4500)
- let r=await fetch(e.request,{signal:ctrl.signal});clearTimeout(t)
+ let r=await fetch(e.request,{cache:'no-cache',signal:ctrl.signal});clearTimeout(t)
  if(r.ok){if(!r.redirected)await c.put('./',r.clone());return r}
  if(r.status<500)return r
  }catch{}
